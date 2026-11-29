@@ -47,6 +47,11 @@ Jason. Rendimiento observado:
 - conduciendo: alrededor de **3 FPS**;
 - mínimo observado: aproximadamente **1 FPS**.
 
+La última prueba con gameplay real duró aproximadamente **39 minutos**, desde
+el inicio de la sesión hasta el cierre normal. Estos valores son observaciones
+de esa sesión en mi PC, no mediciones de laboratorio ni una garantía de
+rendimiento para otros equipos.
+
 La estabilidad mejoró durante esa sesión, pero la GPU todavía puede colgarse.
 Hay que guardar el trabajo antes de probar y conservar `run.log` si aparece un
 crash.
@@ -157,6 +162,14 @@ detalles legales.
 
 Los informes de crashes deben incluir el `run.log`, la escena, la configuración
 activa, el hardware y el driver utilizado.
+
+## Sobre este proyecto
+
+No soy un experto en emulación, gráficos ni drivers. Mantengo este proyecto
+como hobby para intentar ejecutar el juego en mi propio equipo. La inteligencia
+artificial me ayudó mucho a investigar errores, entender el código, organizar
+las pruebas y documentar los resultados, pero los datos de rendimiento de esta
+página corresponden a pruebas reales realizadas en mi PC.
 
 ## Código fuente y pruebas
 
