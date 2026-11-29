@@ -1,94 +1,188 @@
-# victory-rx580: simo-rx580 branch
+# victory-polaris
 
-This branch is **Simo's (@Nharzallah) fork of VIctory** (SimLauncher source, as received 2026-11-28) with RX 580 changes on top. The main work is Simo's. VIctory itself is by Marvisak and contributors. License: GPL-3.0-or-later.
+Adaptación experimental de **VIctory para hardware AMD sin mesh shaders**,
+centrada en una **Radeon RX 580 de 8 GB**.
 
-**Not stable yet.** Tested on one PC only (RX 580 8 GB, i5-9600K, 32 GB RAM, Windows 10):
+Este repositorio no es una versión oficial ni pretende ser todavía una
+experiencia estable o plenamente jugable. Es la continuación de las pruebas
+realizadas con la rama `simo-rx580`, con diagnóstico, ajustes y resultados
+específicos de nuestro equipo.
 
-- The GPU can hang (Windows driver reset), seen 5 to 39 minutes in. In the last sessions it came some 25 seconds after the effect shown when someone dies was drawn; with that effect left out (`killfx` below, the default) two sessions with kills had no hang. Two sessions are no proof. One run froze the whole PC and needed a reboot: save your work.
-- Textures can be missing or blurry, and there are stutters when new areas load.
-- About 20 to 23 GB of RAM in use, 8 GB card: 6 to 6.6 GB of it.
-- 10 to 13 fps at 1080p output in daylight with the tested set (2/3 render scale), clouds on.
+> **Importante:** no se incluyen archivos del juego. Se necesita una copia
+> legal propia y sus archivos originales.
 
-No game files are included and none will be. You need your own copy.
+## Del enfoque anterior al enfoque actual
 
-## Stretched meshes near NPCs
+### Enfoque anterior
 
-Fixed here by settings, no code change (2026-11-29):
+La primera etapa consistía en intentar ejecutar el runtime de VIctory con una
+RX 580 reduciendo memoria, resolución, texturas y número de operaciones. Las
+pruebas se centraban en averiguar por qué el driver reiniciaba la GPU.
 
-| Settings | Meshes near NPCs | Card busy | Frame time |
-|---|---|---|---|
-| `VICTORY_RELAY=2 VICTORY_CARD_STEPS=2` | stretched | 96% | 156 ms (720p) |
-| `VICTORY_RELAY=1` | clean | 62 to 65% | 206 ms (720p) |
-| `VICTORY_RELAY=2 VICTORY_CARD_STEPS=0` | clean | 64% | 226 ms (720p) |
-| `VICTORY_RELAY=2 VICTORY_CARD_STEPS=0 VICTORY_FILL_TITLE=1` | clean | 86% | 202 ms (1080p) |
-| **`VICTORY_RELAY=2 VICTORY_CARD_STEPS=2 VICTORY_FILL_TITLE=1`** | clean so far | 95% | 175 ms (1080p) |
+Ese enfoque permitió arrancar el juego, pero produjo:
 
-Medians at 3,800 to 4,400 draws, one RX 580, one session each, scenes not identical, some sessions were being recorded: take the numbers as rough. The cause is the constant fills done on the card (`VICTORY_CARD_STEPS`): about 3,300 of them a frame, with `VICTORY_FILL_TITLE=1` only 0 to 220 are left. "Clean so far" is one session of 9 minutes.
+- modelos y objetos que desaparecían;
+- congelaciones de varios segundos;
+- texturas incompletas;
+- errores D3D12 de descriptores `UAV/SRV`;
+- `DXGI_ERROR_DEVICE_HUNG` y `GPU device removed`.
 
-## What changed on 29 November 2026
+Reducir la calidad por sí solo no solucionaba el problema, porque el cuello de
+botella no era únicamente la VRAM: también intervenían la emulación de mesh
+shaders, la sincronización CPU/GPU y operaciones que no aportan nada en una
+GPU sin ray tracing.
 
-| Problem | Change | Measured (one RX 580) |
-|---|---|---|
-| Models and objects appear and vanish | `VICTORY_MESH_SLOT_MB=32`: an emulated mesh draw's groups past its output slot (8 MB) were dropped without a word. The slot holds 202 to 780 groups of the sizes the title uses, it asked for up to 1,248 | gone for the user in one session after it; Wyrchik pointed at the output capacity on an RX 580 |
-| Stalls of 2 to 17 seconds, the whole PC starved | `VICTORY_TITLE_HIGHEST=-1`: the title's six or seven "highest" job threads polled all six cores, the threads that submit the frame waited (priority inversion) | frozen log lines (over 600 ms) 22 of 32 before, 0 of 300 and 0 of 319 after |
-| Ray tracing work that shows nothing on a card without it | skip lists, live through `VICTORY_SKIP_FILE` | about 15 to 20 ms for the screen probes, 10 ms for the rest, a scene at a time |
+### Enfoque actual
 
-The skip groups (`rx580/skip`) hold shader hashes only. Where they came from: the lists of `Dathinel/victory-4gb` (`bvh_skinning`, light probes) and trustno1-coder's, by way of `vix0e0e/VIctory-LITE`, and groups by shader name of ours. A pass can also run every 2nd or 4th frame (`%2` and `%4` lines).
+Ahora usamos un perfil específico para RX 580 que intenta mantener el juego
+ejecutable en lugar de perseguir una calidad gráfica normal:
 
-`TemporalResolve` of the screen probes must run: our ambient light hangs on it, without it everything is black in daylight.
+- emulación de mesh shaders con un slot de salida mayor;
+- prioridad de hilos ajustada para evitar que el título bloquee los hilos que
+  presentan los frames;
+- omisión selectiva de shaders y pases de ray tracing no utilizables;
+- listas de omisión editables mientras el juego está funcionando;
+- menú en vivo para cambiar pases, texturas, iluminación, audio y otros
+  ajustes;
+- límites de memoria y watchdog para evitar congelar Windows;
+- parches de calidad y de sincronización específicos del runtime;
+- workaround experimental para la escena de prisión.
 
-## Mod menu
+El objetivo actual es conseguir **exploración y continuidad de partida**, no
+una tasa de frames alta.
 
-`rx580/modmenu` (.NET 8 SDK: `dotnet build rx580/modmenu -c Release`). `run_rx580.ps1` starts it. Numpad 0 shows and hides it, 8/2 move, 4/6 change, 5 select, 7/9 change the page. English and Turkish (Tools page). It changes passes (off, every 2nd or 4th frame), object and vehicle detail, ambient light, the largest texture size, sound and frame generation while the game runs, and saves your set. Groups on the Risky page leave ghosts or black areas when off: a pass that makes something is off while another that shows it still runs.
+## Resultado confirmado
 
-## Running it
+Hardware probado:
 
-`rx580/run_rx580.ps1` has all the settings used in the last test (PowerShell, not as administrator). Build first, put `D3D12Core.dll` in a `D3D12` folder next to `victory.exe`, then:
+- GPU: AMD Radeon RX 580 2048SP, 8 GB dedicados;
+- CPU: Intel Xeon E5-2630 v4;
+- RAM: 32 GB;
+- sistema: Windows;
+- resolución probada: 1280x720.
 
-```powershell
-.\rx580\run_rx580.ps1 -GameDir D:\path\to\game
-```
+Con el workaround de prisión activo se pudo jugar hasta llegar a la casa de
+Jason. Rendimiento observado:
 
-That is the configuration behind the last row above (5 to 9 fps at 1080p output, 2/3 render scale). It turns sun shadows, sound decoding and many quality settings off; see the switches at the top of the file. The quality patches follow ToLIManl/VIctory-Hydra's engine.rs.
+- máximo aproximado: **15 FPS**;
+- caminando o corriendo: alrededor de **8 FPS**;
+- conduciendo: alrededor de **3 FPS**;
+- mínimo observado: aproximadamente **1 FPS**.
 
-## What is on top of Simo's source
+La estabilidad mejoró durante esa sesión, pero la GPU todavía puede colgarse.
+Hay que guardar el trabajo antes de probar y conservar `run.log` si aparece un
+crash.
 
-| Change | Switch |
-|---|---|
-| Emulated mesh draws go through the batched indirect clamp | `VICTORY_MESH_CLAMP_BATCH=0` to turn off |
-| Skip intro movies, audio decoding off | `VICTORY_SKIP_MOVIES=1`, `VICTORY_AUDIO=off` |
-| Barrier and flag fixes meant against GPU hangs (hangs still happen) | `VICTORY_COPY_DEST_FIX`, `VICTORY_CARD_STEPS_SRV`, `VICTORY_MESH_BATCH_SYNC` |
-| One-frame draw breakdown | `VICTORY_DRAW_MAP=<file>` |
-| Leaving out draws and dispatches by shader, live | `VICTORY_SKIP_FILE=<file>`, `VICTORY_SKIP_PIPELINES=<hash,..>` |
-| Ambient light level, texture size limit, sound and frame generation from that file | `@ambient=`, `@texmax=`, `@audio=`, `@fg=` lines |
-| Cut a submission in front of a reader of a copy at its place (experiment) | `VICTORY_PLACED_CUT=1` |
-| Frame generation on a second GPU (Intel iGPU), experiment, tears at low fps; `@fg=1` in the skip file turns the made frames off | `VICTORY_IGPU_FG`, `VICTORY_IGPU_FG_FLOW` |
-| Agility SDK exports and in-memory byte patches (from LilBigJP/ztrx-ps5-save-import) | `VICTORY_PATCH` |
+El uso de memoria suele estar entre **20 y 23 GB de RAM**. No se recomienda
+usar este perfil con solo 16 GB.
 
-Some parts are ported from other VIctory forks; see the commit messages and code comments.
+## Instalación y ejecución
 
-`SimLauncher.ps1.ref` is Simo's launcher script, kept as a reference. It is not a runnable package in this branch.
+Requisitos:
 
----
+- Windows 10/11 x64;
+- Rust y herramientas MSVC;
+- .NET 8 SDK para compilar el menú;
+- `D3D12Core.dll` de DirectX 12 Agility SDK junto a `victory.exe`;
+- copia legal del juego.
 
-# SimLauncher Core (Source Code)
-
-Rust workspace for `SimLauncherCore.exe`, licensed under **GNU GPL-3.0-or-later** (see [LICENSE](LICENSE)).
-
-## Build Requirements
-
-- Windows 10/11 (x86_64)
-- Rust toolchain specified in [rust-toolchain.toml](rust-toolchain.toml) (`stable`, edition 2024)
-- MSVC C++ build tools (`link.exe`)
-
-## Build Release Binary
+Compilar el runtime:
 
 ```powershell
 cargo build --release
-Copy-Item .\target\release\victory.exe ..\bin\SimLauncherCore.exe -Force
 ```
 
-## Run Tests
+Compilar el menú:
+
+```powershell
+dotnet build .\rx580\modmenu -c Release
+```
+
+Ejecutar con el perfil RX 580:
+
+```powershell
+.\rx580\run_rx580.ps1 -GameDir D:\ruta\al\juego
+```
+
+El script no debe ejecutarse como administrador. El menú se muestra u oculta
+con **Numpad 0** cuando la ventana del juego tiene el foco. Controles:
+
+- `8/2`: mover;
+- `4/6`: cambiar valor;
+- `5`: seleccionar;
+- `7/9`: cambiar de página.
+
+El archivo `rx580/skip/skip_killfx.txt` contiene los shaders omitidos para el
+efecto de muerte y el workaround experimental de prisión. Las preferencias
+activas del menú se guardan en:
+
+```text
+%LOCALAPPDATA%\victory-rx580
+```
+
+## Qué contiene esta copia
+
+- Runtime Rust de VIctory/SimLauncher;
+- perfil y script de ejecución para RX 580;
+- menú de modificaciones en vivo basado en .NET 8;
+- listas de shaders para `VICTORY_SKIP_FILE`;
+- parches de calidad y sincronización;
+- instrumentación local de diagnóstico D3D12;
+- `PROGRESS.md` con las pruebas realizadas y sus resultados.
+
+Los binarios de `target/` y del menú no se versionan; están excluidos por
+`.gitignore`.
+
+## Procedencia y créditos
+
+Este proyecto reúne trabajo de varias fuentes. Se indican explícitamente para
+no presentar estas modificaciones como trabajo original completo:
+
+1. **VIctory**, runtime original para Xbox Series:
+   [Marvisak/VIctory](https://github.com/Marvisak/VIctory).
+
+2. **Simo / Nharzallah**, fork de SimLauncher sobre el que se construye la
+   rama RX 580:
+   [bymsec/victory-rx580](https://github.com/bymsec/victory-rx580/tree/simo-rx580).
+
+3. **bymsec**, cambios RX 580, listas de omisión, menú, launcher Old Wolf y
+   release `v0.2.0`:
+   [Old Wolf v0.2.0](https://github.com/bymsec/victory-rx580/releases/tag/v0.2.0).
+
+4. **ToLIManl/VIctory-Hydra**, ideas de parches de calidad y muchas
+   direcciones usadas en `engine.rs`:
+   [ToLIManl/VIctory-Hydra](https://github.com/ToLIManl/VIctory-Hydra).
+
+5. Listas de shaders y referencias de otros forks:
+   - [Dathinel/victory-4gb](https://github.com/Dathinel/victory-4gb);
+   - trabajo de `trustno1-coder`, incorporado mediante
+     [vix0e0e/VIctory-LITE](https://github.com/vix0e0e/VIctory-LITE).
+
+6. Algunas exportaciones del Agility SDK y técnicas de parches en memoria
+   proceden de ideas de
+   [LilBigJP/ztrx-ps5-save-import](https://github.com/LilBigJP/ztrx-ps5-save-import).
+
+7. **victory-polaris / Ri4x** añade la integración de esta configuración,
+   los diagnósticos de descriptor y draw, el registro de pruebas en
+   `PROGRESS.md` y los ajustes validados en una RX 580 2048SP.
+
+Las partes derivadas conservan sus créditos y avisos correspondientes. Este
+proyecto usa licencia **GNU GPL-3.0-or-later**; consulta `LICENSE` para los
+detalles legales.
+
+## Estado y limitaciones
+
+- Solo se ha validado en una RX 580 de 8 GB.
+- No se garantiza compatibilidad con otras GPU.
+- El driver puede reiniciarse o la GPU puede quedarse colgada.
+- Puede haber texturas borrosas, objetos ausentes y tirones al cargar zonas.
+- El rendimiento está limitado principalmente por la CPU y la emulación.
+- El juego no está incluido.
+
+Los informes de crashes deben incluir el `run.log`, la escena, la configuración
+activa, el hardware y el driver utilizado.
+
+## Código fuente y pruebas
 
 ```powershell
 cargo test -p victory-loader --lib resolution
