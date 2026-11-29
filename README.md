@@ -120,16 +120,16 @@ Los binarios de `target/` y del menú no se versionan; están excluidos por
 Este proyecto reúne trabajo de varias fuentes. Se indican explícitamente para
 no presentar estas modificaciones como trabajo original completo:
 
-1. **VIctory**, runtime original para Xbox Series:
-   [Marvisak/VIctory](https://github.com/Marvisak/VIctory).
+1. **bymsec**, cambios RX 580, listas de omisión, menú, launcher Old Wolf y
+   release `v0.2.0`:
+   [Old Wolf v0.2.0](https://github.com/bymsec/victory-rx580/releases/tag/v0.2.0).
 
 2. **Simo / Nharzallah**, fork de SimLauncher sobre el que se construye la
    rama RX 580:
    [bymsec/victory-rx580](https://github.com/bymsec/victory-rx580/tree/simo-rx580).
 
-3. **bymsec**, cambios RX 580, listas de omisión, menú, launcher Old Wolf y
-   release `v0.2.0`:
-   [Old Wolf v0.2.0](https://github.com/bymsec/victory-rx580/releases/tag/v0.2.0).
+3. **VIctory**, runtime original para Xbox Series:
+   [Marvisak/VIctory](https://github.com/Marvisak/VIctory).
 
 4. **ToLIManl/VIctory-Hydra**, ideas de parches de calidad y muchas
    direcciones usadas en `engine.rs`:
