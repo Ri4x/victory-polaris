@@ -4,38 +4,16 @@ Adaptación experimental de **VIctory para hardware AMD sin mesh shaders**,
 centrada en una **Radeon RX 580 de 8 GB**.
 
 Este repositorio no es una versión oficial ni pretende ser todavía una
-experiencia estable o plenamente jugable. Es la continuación de las pruebas
-realizadas con la rama `simo-rx580`, con diagnóstico, ajustes y resultados
-específicos de nuestro equipo.
+experiencia estable o plenamente jugable. Contiene ajustes y resultados
+específicos para una RX 580 de 8 GB.
 
 > **Importante:** no se incluyen archivos del juego. Se necesita una copia
 > legal propia y sus archivos originales.
 
-## Del enfoque anterior al enfoque actual
+## Perfil RX 580
 
-### Enfoque anterior
-
-La primera etapa consistía en intentar ejecutar el runtime de VIctory con una
-RX 580 reduciendo memoria, resolución, texturas y número de operaciones. Las
-pruebas se centraban en averiguar por qué el driver reiniciaba la GPU.
-
-Ese enfoque permitió arrancar el juego, pero produjo:
-
-- modelos y objetos que desaparecían;
-- congelaciones de varios segundos;
-- texturas incompletas;
-- errores D3D12 de descriptores `UAV/SRV`;
-- `DXGI_ERROR_DEVICE_HUNG` y `GPU device removed`.
-
-Reducir la calidad por sí solo no solucionaba el problema, porque el cuello de
-botella no era únicamente la VRAM: también intervenían la emulación de mesh
-shaders, la sincronización CPU/GPU y operaciones que no aportan nada en una
-GPU sin ray tracing.
-
-### Enfoque actual
-
-Ahora usamos un perfil específico para RX 580 que intenta mantener el juego
-ejecutable en lugar de perseguir una calidad gráfica normal:
+Usamos un perfil específico para RX 580 que intenta mantener el juego
+ejecutable:
 
 - emulación de mesh shaders con un slot de salida mayor;
 - prioridad de hilos ajustada para evitar que el título bloquee los hilos que
@@ -127,8 +105,7 @@ activas del menú se guardan en:
 - menú de modificaciones en vivo basado en .NET 8;
 - listas de shaders para `VICTORY_SKIP_FILE`;
 - parches de calidad y sincronización;
-- instrumentación local de diagnóstico D3D12;
-- `PROGRESS.md` con las pruebas realizadas y sus resultados.
+- configuración validada en una RX 580 de 8 GB.
 
 Los binarios de `target/` y del menú no se versionan; están excluidos por
 `.gitignore`.
@@ -163,8 +140,7 @@ no presentar estas modificaciones como trabajo original completo:
    [LilBigJP/ztrx-ps5-save-import](https://github.com/LilBigJP/ztrx-ps5-save-import).
 
 7. **victory-polaris / Ri4x** añade la integración de esta configuración,
-   los diagnósticos de descriptor y draw, el registro de pruebas en
-   `PROGRESS.md` y los ajustes validados en una RX 580 2048SP.
+   los ajustes validados en una RX 580 2048SP.
 
 Las partes derivadas conservan sus créditos y avisos correspondientes. Este
 proyecto usa licencia **GNU GPL-3.0-or-later**; consulta `LICENSE` para los
