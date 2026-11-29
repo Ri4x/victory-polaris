@@ -3866,6 +3866,12 @@ impl State {
         };
         if let Some(view) = host.mirror(index, handle, true) {
             readable(list, u.kind, &view);
+            // A title UAV can be consumed by a translated shader as an SRV.
+            // Do not leave the original UAV in the table: D3D12 validates the
+            // descriptor type against the host root signature at bind time.
+            if u.kind == ResourceType::Srv && view_kind(&view) == Some(ResourceType::Uav) {
+                host.make_srv_at(index, &view);
+            }
             // Up to date by this draw: not the texture pass's to make.
             if crate::descriptor::host::is_texture_view(&view) {
                 host.texture_slot_tabled(index, true);
@@ -4054,7 +4060,8 @@ impl State {
                 // and nothing more if nothing changed in the list since.
                 if list_views
                     && let Some(words) = crate::descriptor::record_at(table + u64::from(k) * 32)
-                    && let Some(mut listed) = host.make_listed(recording, words, index)
+                    && let Some(mut listed) =
+                        host.make_listed(recording, words, index, group.entry(k).map(|u| u.kind))
                 {
                     let kind = group
                         .entry(k)
@@ -4118,10 +4125,16 @@ impl State {
                         host.constant_at(index, &buffer, gpu, size);
                     }
                     Some(view) => {
-                        host.make_at(index, &view);
                         let kind = used.map(|u| u.kind).or_else(|| {
                             selected.binary_search(&k).ok().and_then(|_| view_kind(&view))
                         });
+                        if kind == Some(ResourceType::Srv)
+                            && view_kind(&view) == Some(ResourceType::Uav)
+                        {
+                            host.make_srv_at(index, &view);
+                        } else {
+                            host.make_at(index, &view);
+                        }
                         if let Some(kind) = kind {
                             readable(list, kind, &view);
                         }

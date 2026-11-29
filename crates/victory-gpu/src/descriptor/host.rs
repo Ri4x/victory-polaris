@@ -2869,12 +2869,28 @@ impl HostHeap {
         self.keep(index, kept.flatten());
     }
 
+    /// Makes a dynamic slot an SRV even when the title record was an UAV.
+    /// The translated shader's root signature, not the title descriptor kind,
+    /// decides what D3D12 accepts at this point.
+    pub(crate) fn make_srv_at(&self, index: u32, view: &View) {
+        null_srv_for(view, self.at(index));
+        self.put(index);
+        self.clear_twin(index);
+        self.keep(index, None);
+    }
+
     /// Makes slot `index` (a dynamic one) the view the record `words` names,
     /// from this thread's descriptor of it if the recording `recording` has
     /// made one, else as [`HostHeap::make_at`] does, and keeps that
     /// ([`ListViews`]). What is known of the record in this recording;
     /// `None` (the slot is not made): not a view kept so.
-    pub(crate) fn make_listed(&self, recording: u64, words: [u32; 3], index: u32) -> Option<Listed> {
+    pub(crate) fn make_listed(
+        &self,
+        recording: u64,
+        words: [u32; 3],
+        index: u32,
+        wanted: Option<victory_shader::native::ResourceType>,
+    ) -> Option<Listed> {
         if self.sampler {
             return None;
         }
@@ -2897,7 +2913,15 @@ impl HostHeap {
                     return None;
                 }
                 let twin = twinned(&view);
-                let kept = make_twinned(&view, views.slot(at), Some(views.slot(at + 1)))?;
+                let kept = if wanted == Some(victory_shader::native::ResourceType::Srv)
+                    && crate::draw::view_kind(&view)
+                        == Some(victory_shader::native::ResourceType::Uav)
+                {
+                    null_srv_for(&view, views.slot(at));
+                    None
+                } else {
+                    make_twinned(&view, views.slot(at), Some(views.slot(at + 1)))?
+                };
                 let listed = Listed {
                     kind: crate::draw::view_kind(&view),
                     texture: is_texture_view(&view),
@@ -5074,6 +5098,23 @@ fn null_for(view: &View, at: D3D12_CPU_DESCRIPTOR_HANDLE) {
             at,
         )
     };
+}
+
+/// A null SRV matching the resource shape of a title UAV view.
+fn null_srv_for(view: &View, at: D3D12_CPU_DESCRIPTOR_HANDLE) {
+    let is_buffer = |r: &usize| crate::resource::buffer_bytes(*r as crate::object::This).is_some();
+    match view {
+        View::Unordered(r, _, desc) if is_buffer(r) || desc.is_some_and(|d| d[1] == 1) => {
+            null_buffer_view(at);
+        }
+        View::Unordered(_, _, Some(desc)) => {
+            null_like(desc, at);
+        }
+        View::Placed(true, _, desc) => {
+            null_like(desc[..10].try_into().unwrap_or(&[0; 10]), at);
+        }
+        _ => null_view(at),
+    }
 }
 
 /// A null texture UAV of the title's view dimension (1D, 1D or 2D arrays,
